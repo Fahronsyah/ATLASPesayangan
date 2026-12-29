@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ATLAS PESAYANGAN — WebGIS Monitoring dan Pendataan Bidang Tanah</title>
+
+  <!-- Google Fonts: Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Leaflet CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- shpjs untuk parsing Shapefile (.zip / .shp + .dbf + .prj) di browser -->
+  <script src="https://unpkg.com/shpjs@latest/dist/shp.min.js"></script>
+
+  <style>
+    html, body { height: 100%; font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif; }
+    #map { height: 100%; width: 100%; z-index: 1; }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    .custom-scroll::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    .leaflet-control-zoom { border: none !important; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12) !important; border-radius: 12px !important; overflow: hidden; }
+    .leaflet-control-zoom a { width: 34px !important; height: 34px !important; line-height: 34px !important; color: #334155 !important; font-size: 16px !important; }
+    .leaflet-control-zoom a:hover { background-color: #f1f5f9 !important; color: #059669 !important; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 flex flex-col h-screen overflow-hidden antialiased">
+
+  <!-- Top Navbar (Clean White + Emerald Accents) -->
+  <header class="bg-white/95 backdrop-blur-md border-b border-slate-200/80 z-30 shrink-0 shadow-[0_1px_8px_rgba(15,23,42,0.04)]">
+    <div class="px-4 lg:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white flex items-center justify-center shadow-sm shadow-emerald-600/25 shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+          </svg>
+        </div>
+        <div class="leading-tight">
+          <h1 class="text-sm sm:text-[15px] font-extrabold tracking-tight text-slate-900">
+            ATLAS PESAYANGAN
+          </h1>
+          <p class="text-[11px] text-slate-500 font-medium hidden sm:block">
+            WebGIS Monitoring dan Pendataan Bidang Tanah &bull; <span class="text-emerald-700 italic">&ldquo;Tanah Terdata, Desa Tertata.&rdquo;</span>
+          </p>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs (Clean Pill Bar) -->
+      <nav class="flex items-center gap-1 bg-slate-100/90 p-1 rounded-xl border border-slate-200/70 text-xs font-semibold order-3 lg:order-2 w-full lg:w-auto justify-center overflow-x-auto">
+        <button data-tab="map" class="tab-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg transition bg-white text-emerald-700 shadow-sm whitespace-nowrap">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a2 2 0 01-2.828 0l-4.243-4.243a8 8 0 1111.314 0z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          <span>Peta Bidang</span>
+        </button>
+        <button data-tab="pbb" class="tab-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg transition text-slate-600 hover:text-slate-900 hover:bg-white/60 whitespace-nowrap">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+          <span>PBB Saya</span>
+        </button>
+        <button data-tab="dashboard" class="tab-btn hidden inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg transition text-slate-600 hover:text-slate-900 hover:bg-white/60 whitespace-nowrap">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+          </svg>
+          <span>Verifikasi</span>
+          <span id="navPendingBadge" class="hidden text-[10px] px-1.5 py-0.2 rounded-full bg-amber-100 text-amber-800 font-bold">0</span>
+        </button>
+        <button data-tab="audit" class="tab-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg transition text-slate-600 hover:text-slate-900 hover:bg-white/60 whitespace-nowrap">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span>Riwayat</span>
+        </button>
+      </nav>
+
+      <!-- Auth Status & Login / Logout -->
+      <div id="authArea" class="flex items-center gap-2 text-xs order-2 lg:order-3">
+        <!-- Diisi secara dinamis oleh app.js -->
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 flex overflow-hidden relative">
+
+    <!-- TAB 1: PETA BIDANG -->
+    <section id="tab-map" class="tab-panel flex-1 flex flex-col md:flex-row overflow-hidden">
+      <!-- Sidebar (Minimal & Focused) -->
+      <aside class="w-full md:w-80 lg:w-[340px] bg-white border-r border-slate-200/80 flex flex-col shrink-0 z-10 overflow-hidden">
+        <!-- Pencarian & Filter Chips -->
+        <div class="p-4 border-b border-slate-100 space-y-3 shrink-0">
+          <div class="relative flex items-center">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
+            </svg>
+            <input id="searchInput" type="text" placeholder="Cari ID bidang, dusun, atau nama..." class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-16 py-2.5 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 transition" />
+            <button id="btnSearch" class="absolute right-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] px-3 py-1.5 rounded-lg font-semibold transition">Cari</button>
+          </div>
+
+          <!-- Status Filter Chips (Synced with #statusFilter) -->
+          <div class="flex flex-wrap gap-1.5" id="statusChips">
+            <button type="button" data-status="all" class="status-chip px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-900 text-white transition">Semua</button>
+            <button type="button" data-status="Cocok" class="status-chip inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 hover:bg-emerald-50 hover:text-emerald-700 transition">
+              <span class="w-2 h-2 rounded-full bg-emerald-500"></span>Cocok
+            </button>
+            <button type="button" data-status="Perlu pencocokan" class="status-chip inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 hover:bg-amber-50 hover:text-amber-700 transition">
+              <span class="w-2 h-2 rounded-full bg-amber-400"></span>Perlu Cek
+            </button>
+            <button type="button" data-status="Belum lengkap" class="status-chip inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 hover:bg-rose-50 hover:text-rose-700 transition">
+              <span class="w-2 h-2 rounded-full bg-rose-500"></span>Belum Lengkap
+            </button>
+          </div>
+          <!-- Hidden select for backward compatibility -->
+          <select id="statusFilter" class="hidden" aria-hidden="true">
+            <option value="all" selected>Semua Status Pencocokan</option>
+            <option value="Cocok">Cocok / Lengkap</option>
+            <option value="Perlu pencocokan">Perlu pencocokan</option>
+            <option value="Belum lengkap">Belum lengkap</option>
+          </select>
+        </div>
+
+        <!-- Daftar Bidang -->
+        <div class="p-4 flex-1 overflow-y-auto custom-scroll">
+          <div class="flex items-center justify-between mb-2.5">
+            <h2 class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Daftar Bidang Tanah</h2>
+            <span id="parcelCount" class="text-[11px] bg-emerald-50 text-emerald-700 border border-emerald-200/70 px-2 py-0.5 rounded-full font-bold">0</span>
+          </div>
+          <div id="parcelList" class="space-y-2 text-xs"></div>
+        </div>
+
+        <!-- Collapsible Upload SHP & Catatan Singkat -->
+        <div class="border-t border-slate-100 bg-slate-50/70 shrink-0">
+          <button type="button" id="toggleShpBtn" class="w-full px-4 py-2.5 flex items-center justify-between text-xs font-semibold text-slate-700 hover:bg-slate-100/80 transition">
+            <span class="inline-flex items-center gap-2">
+              <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 12V4m0 0L8 8m4-4l4 4" />
+              </svg>
+              Unggah Layer SHP
+            </span>
+            <svg id="toggleShpIcon" class="w-4 h-4 text-slate-400 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
+
+          <div id="shpPanel" class="hidden px-4 pb-3.5 space-y-2">
+            <label id="dropZone" for="shpInput" class="flex flex-col items-center justify-center border border-dashed border-emerald-400 bg-emerald-50/50 hover:bg-emerald-50 rounded-xl p-3 cursor-pointer transition text-center">
+              <span class="text-xs font-semibold text-emerald-800">Pilih atau seret file .ZIP / .SHP</span>
+              <span class="text-[11px] text-slate-500 mt-0.5">Mendukung .zip atau .shp + .dbf + .prj</span>
+              <input id="shpInput" type="file" accept=".zip,.shp,.dbf,.prj,.shx" multiple class="hidden" />
+            </label>
+            <div id="shpStatus" class="text-[11px] text-slate-500 leading-snug">
+              Menampilkan data contoh Desa Pesayangan (4 bidang).
+            </div>
+            <button id="btnResetDemo" class="text-[11px] text-emerald-700 hover:underline font-semibold hidden">
+              &larr; Kembalikan ke data contoh
+            </button>
+          </div>
+
+          <div class="px-4 py-2 border-t border-slate-200/60 text-[10px] text-slate-400 leading-tight">
+            Pendataan desa &bull; Tidak menerbitkan sertifikat atau mengubah dokumen resmi PBB/Letter C.
+          </div>
+        </div>
+      </aside>
+
+      <!-- Map Container -->
+      <div class="flex-1 relative">
+        <div id="map"></div>
+
+        <!-- Floating Map Legend (Bottom Left, desktop/tablet side-by-side only) -->
+        <div class="hidden md:flex items-center gap-3 bg-white/95 backdrop-blur-md border border-slate-200/80 shadow-lg shadow-slate-900/5 rounded-full px-4 py-2 text-[11px] font-medium text-slate-700 absolute bottom-5 left-5 z-[400]">
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Cocok
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>Perlu pencocokan
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>Belum lengkap
+          </span>
+        </div>
+
+        <!-- Floating Detail Panel -->
+        <div id="detailCard" class="hidden absolute top-4 right-4 w-[330px] max-w-[calc(100%-2rem)] bg-white/98 backdrop-blur-md rounded-2xl shadow-2xl shadow-slate-900/15 border border-slate-200/80 z-[500] overflow-hidden">
+          <div class="bg-gradient-to-r from-emerald-800 to-teal-800 text-white px-4 py-3 flex items-center justify-between">
+            <div>
+              <p class="text-[10px] uppercase tracking-wider text-emerald-200/90 font-semibold">Detail Bidang Tanah</p>
+              <h3 id="detailTitle" class="text-base font-bold tracking-tight">-</h3>
+            </div>
+            <button id="closeDetail" class="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition text-lg leading-none">&times;</button>
+          </div>
+          <div id="detailBody" class="p-4 text-xs space-y-3 max-h-[70vh] overflow-y-auto custom-scroll"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: PBB SAYA -->
+    <section id="tab-pbb" class="tab-panel hidden flex-1 overflow-y-auto p-4 sm:p-8 bg-slate-50 custom-scroll">
+      <div class="max-w-3xl mx-auto space-y-5">
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+          <div class="h-1.5 bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-600"></div>
+          <div class="p-6">
+            <div class="flex items-start justify-between gap-4">
+              <div>
+                <h2 class="text-lg font-extrabold text-slate-900 tracking-tight">Cek PBB Saya</h2>
+                <p class="text-xs text-slate-500 mt-1 leading-relaxed">Masukkan 18 digit NOP untuk memeriksa status tagihan dan riwayat pembayaran PBB desa.</p>
+              </div>
+              <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+              </div>
+            </div>
+
+            <div id="pbbRoleWarning" class="hidden mt-4 p-3.5 rounded-xl bg-amber-50 border border-amber-200/80 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-3">
+              <span>Masuk sebagai <strong>Warga Terverifikasi</strong> atau <strong>Perangkat Desa</strong> untuk mengecek PBB.</span>
+              <button type="button" onclick="openLoginModal('warga')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-1.5 rounded-lg font-semibold shrink-0 transition">Masuk Sekarang</button>
+            </div>
+
+            <form id="nopForm" class="mt-5 flex flex-col sm:flex-row gap-2.5">
+              <input id="nopInput" type="text" maxlength="18" placeholder="Contoh: 332811000100100010" class="flex-1 text-sm bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 transition" />
+              <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white text-sm px-5 py-2.5 rounded-xl font-semibold shadow-sm shadow-emerald-600/20 transition shrink-0">Periksa NOP</button>
+            </form>
+
+            <!-- Quick demo NOP buttons -->
+            <div class="mt-3 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+              <span>Coba contoh:</span>
+              <button type="button" data-nop="332811000100100010" class="nop-quick px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 font-mono font-medium transition">332811000100100010</button>
+              <button type="button" data-nop="332811000100100020" class="nop-quick px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 font-mono font-medium transition">332811000100100020</button>
+              <button type="button" data-nop="332811000100200030" class="nop-quick px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-emerald-50 hover:text-emerald-700 font-mono font-medium transition">332811000100200030</button>
+            </div>
+
+            <p id="nopError" class="hidden mt-3 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium"></p>
+          </div>
+        </div>
+
+        <div id="pbbResult" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 space-y-4"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: DASHBOARD & VERIFIKASI -->
+    <section id="tab-dashboard" class="tab-panel hidden flex-1 overflow-y-auto p-4 sm:p-8 bg-slate-50 custom-scroll">
+      <div class="max-w-6xl mx-auto space-y-5">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900 tracking-tight">Dashboard &amp; Verifikasi</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Ringkasan data bidang tanah dan antrean persetujuan perangkat desa.</p>
+          </div>
+        </div>
+
+        <div id="dashRoleWarning" class="hidden p-3.5 rounded-xl bg-amber-50 border border-amber-200/80 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-3">
+          <span>Mode lihat saja. Masuk sebagai <strong>Perangkat Desa</strong> untuk menyetujui atau menolak pengajuan.</span>
+          <button type="button" onclick="openLoginModal('perangkat')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-1.5 rounded-lg font-semibold shrink-0 transition">Masuk Perangkat Desa</button>
+        </div>
+
+        <!-- KPI Cards -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4" id="kpiGrid"></div>
+
+        <!-- Clean Sub-Tab Card Container -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+          <!-- Sub-tab header -->
+          <div class="px-5 pt-4 pb-3 border-b border-slate-100 flex flex-wrap items-center gap-2">
+            <button type="button" data-dash-tab="submissions" class="dash-subtab inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white transition">
+              <span>Pengajuan Data</span>
+              <span id="badgeSubCount" class="text-[10px] px-1.5 py-0.5 rounded-full bg-white/20 text-white font-bold">0</span>
+            </button>
+            <button type="button" data-dash-tab="nop" class="dash-subtab inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200/70 transition">
+              <span>Penautan NOP</span>
+              <span id="badgeNopCount" class="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-200 text-slate-700 font-bold">0</span>
+            </button>
+            <button type="button" data-dash-tab="warga" class="dash-subtab inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200/70 transition">
+              <span>Pendaftaran Warga</span>
+              <span id="badgeWargaCount" class="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-200 text-slate-700 font-bold">0</span>
+            </button>
+          </div>
+
+          <!-- Sub-panel 1: Pengajuan Pembaruan -->
+          <div id="dash-panel-submissions" class="dash-panel p-5">
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-left border-collapse">
+                <thead>
+                  <tr class="text-[11px] uppercase tracking-wider text-slate-400 border-b border-slate-100">
+                    <th class="py-2.5 px-3 font-bold">ID Bidang</th>
+                    <th class="py-2.5 px-3 font-bold">Pengaju &amp; Bukti</th>
+                    <th class="py-2.5 px-3 font-bold">Usulan Perubahan</th>
+                    <th class="py-2.5 px-3 font-bold">Status</th>
+                    <th class="py-2.5 px-3 font-bold text-right">Tindakan</th>
+                  </tr>
+                </thead>
+                <tbody id="submissionsTable" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Sub-panel 2: Penautan NOP & Laporan Pembayaran -->
+          <div id="dash-panel-nop" class="dash-panel hidden p-5">
+            <div id="nopRequestsList" class="space-y-2.5 text-xs"></div>
+          </div>
+
+          <!-- Sub-panel 3: Verifikasi Pendaftaran Warga -->
+          <div id="dash-panel-warga" class="dash-panel hidden p-5">
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-left border-collapse">
+                <thead>
+                  <tr class="text-[11px] uppercase tracking-wider text-slate-400 border-b border-slate-100">
+                    <th class="py-2.5 px-3 font-bold">Identitas Warga</th>
+                    <th class="py-2.5 px-3 font-bold">Akun &amp; Kontak</th>
+                    <th class="py-2.5 px-3 font-bold">Objek Tanah &amp; Bukti</th>
+                    <th class="py-2.5 px-3 font-bold">Status</th>
+                    <th class="py-2.5 px-3 font-bold text-right">Tindakan</th>
+                  </tr>
+                </thead>
+                <tbody id="wargaRegsTable" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: RIWAYAT PERUBAHAN -->
+    <section id="tab-audit" class="tab-panel hidden flex-1 overflow-y-auto p-4 sm:p-8 bg-slate-50 custom-scroll">
+      <div class="max-w-5xl mx-auto space-y-4">
+        <div>
+          <h2 class="text-lg font-extrabold text-slate-900 tracking-tight">Riwayat Perubahan</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Log audit perubahan data, petugas pemeriksa, waktu, dan dasar verifikasi.</p>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left border-collapse">
+              <thead>
+                <tr class="text-[11px] uppercase tracking-wider text-slate-400 border-b border-slate-100">
+                  <th class="py-2.5 px-3 font-bold">Waktu</th>
+                  <th class="py-2.5 px-3 font-bold">ID Bidang</th>
+                  <th class="py-2.5 px-3 font-bold">Petugas</th>
+                  <th class="py-2.5 px-3 font-bold">Perubahan</th>
+                  <th class="py-2.5 px-3 font-bold">Dasar</th>
+                </tr>
+              </thead>
+              <tbody id="auditTable" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal Pengajuan Pembaruan Data Bidang -->
+  <div id="updateModal" class="hidden fixed inset-0 bg-slate-900/45 backdrop-blur-sm z-[1000] flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200">
+      <div class="bg-gradient-to-r from-emerald-800 to-teal-800 text-white px-5 py-3.5 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-bold">Ajukan Pembaruan Data</h3>
+          <p class="text-[11px] text-emerald-100">Usulan akan diverifikasi oleh perangkat desa</p>
+        </div>
+        <button id="closeUpdateModal" class="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center text-lg leading-none">&times;</button>
+      </div>
+      <form id="updateForm" class="p-5 space-y-3.5 text-xs">
+        <input type="hidden" id="updBidangId" />
+        <div>
+          <label class="font-semibold text-slate-700 block mb-1">ID Bidang Terpilih</label>
+          <input id="updBidangDisplay" type="text" readonly class="w-full bg-slate-100 border border-slate-200 rounded-xl px-3.5 py-2 font-mono font-bold text-slate-700" />
+        </div>
+        <div>
+          <label class="font-semibold text-slate-700 block mb-1">Hubungan dengan Bidang *</label>
+          <select id="updRelation" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40">
+            <option value="Pihak yang tercatat">Pihak yang tercatat</option>
+            <option value="Ahli waris">Ahli waris</option>
+            <option value="Penerima kuasa">Penerima kuasa</option>
+          </select>
+        </div>
+        <div>
+          <label class="font-semibold text-slate-700 block mb-1">Usulan Perubahan *</label>
+          <input id="updProposal" type="text" required placeholder="Contoh: Koreksi luas dokumen menjadi 260 m²" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />
+        </div>
+        <div>
+          <label class="font-semibold text-slate-700 block mb-1">Alasan Pembaruan *</label>
+          <textarea id="updReason" rows="2" required placeholder="Jelaskan alasan pengajuan..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40"></textarea>
+        </div>
+        <div>
+          <label class="font-semibold text-slate-700 block mb-1">Bukti Pendukung *</label>
+          <input id="updEvidence" type="file" required class="w-full text-xs border border-slate-200 rounded-xl p-2 bg-slate-50 file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:bg-emerald-600 file:text-white file:text-xs file:font-semibold hover:file:bg-emerald-700 cursor-pointer" />
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" id="cancelUpdateModal" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-medium">Batal</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-sm transition">Kirim Pengajuan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Login Perangkat Desa & Warga Terverifikasi -->
+  <div id="loginModal" class="hidden fixed inset-0 bg-slate-900/45 backdrop-blur-sm z-[1100] flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200">
+      <div class="bg-gradient-to-r from-emerald-900 to-teal-800 text-white px-5 py-4 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-bold">Masuk ke ATLAS PESAYANGAN</h3>
+          <p class="text-[11px] text-emerald-100">&ldquo;Tanah Terdata, Desa Tertata.&rdquo;</p>
+        </div>
+        <button id="closeLoginModal" type="button" class="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center text-lg leading-none">&times;</button>
+      </div>
+
+      <div class="p-5 space-y-4 text-xs">
+        <!-- Switcher Peran Login -->
+        <div class="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/70">
+          <button type="button" data-login-role="warga" class="login-role-tab py-2 px-3 rounded-lg font-semibold transition bg-white text-emerald-700 shadow-sm">
+            Warga Terverifikasi
+          </button>
+          <button type="button" data-login-role="perangkat" class="login-role-tab py-2 px-3 rounded-lg font-semibold transition text-slate-600 hover:text-slate-900">
+            Perangkat Desa
+          </button>
+        </div>
+
+        <form id="loginForm" class="space-y-3">
+          <div>
+            <label id="loginIdLabel" for="loginIdentifier" class="font-semibold text-slate-700 block mb-1">NIK atau Username Warga</label>
+            <input id="loginIdentifier" type="text" required autocomplete="username" placeholder="Contoh: siti.aminah atau 3328114505850002" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 transition" />
+          </div>
+          <div>
+            <label for="loginPassword" class="font-semibold text-slate-700 block mb-1">Kata Sandi</label>
+            <div class="relative">
+              <input id="loginPassword" type="password" required autocomplete="current-password" placeholder="Masukkan kata sandi" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 pr-20 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 transition" />
+              <button id="togglePasswordBtn" type="button" class="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-400 hover:text-slate-700">Tampilkan</button>
+            </div>
+          </div>
+
+          <p id="loginError" class="hidden p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-medium"></p>
+
+          <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-xl font-bold shadow-sm shadow-emerald-600/20 transition">
+            Masuk
+          </button>
+        </form>
+
+        <!-- Tautan Pendaftaran Warga Baru -->
+        <div id="loginRegisterCta" class="text-center pt-2 border-t border-slate-100">
+          <p class="text-[11px] text-slate-500">
+            Belum memiliki akun warga terverifikasi?
+            <button type="button" onclick="openRegisterModal()" class="text-emerald-700 hover:underline font-bold ml-1">Daftar Sekarang</button>
+          </p>
+        </div>
+
+        <!-- Bantuan Akun Demo -->
+        <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-slate-700">Akun Demo</span>
+            <button id="fillDemoBtn" type="button" class="text-emerald-700 hover:underline font-bold">Isi Otomatis</button>
+          </div>
+          <div id="demoAccountHint" class="text-[11px] text-slate-500 leading-relaxed"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Pendaftaran Warga Terverifikasi -->
+  <div id="registerModal" class="hidden fixed inset-0 bg-slate-900/45 backdrop-blur-sm z-[1150] flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[92vh] flex flex-col overflow-hidden border border-slate-200">
+      <div class="bg-gradient-to-r from-emerald-900 to-teal-800 text-white px-5 py-4 flex items-center justify-between shrink-0">
+        <div>
+          <h3 class="text-sm font-bold">Daftar Warga Terverifikasi</h3>
+          <p class="text-[11px] text-emerald-100">Isi identitas &amp; unggah bukti hubungan tanah (PDF/JPEG/JPG)</p>
+        </div>
+        <button id="closeRegisterModal" type="button" class="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center text-lg leading-none">&times;</button>
+      </div>
+
+      <form id="registerForm" class="p-5 space-y-4 text-xs overflow-y-auto custom-scroll">
+        <!-- Bagian 1: Identitas Diri -->
+        <div class="space-y-3">
+          <h4 class="font-bold text-slate-400 uppercase text-[10px] tracking-wider">1. Identitas Diri</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="sm:col-span-2">
+              <label for="regName" class="font-semibold text-slate-700 block mb-1">Nama Lengkap *</label>
+              <input id="regName" type="text" required placeholder="Contoh: Rina Kartika" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />
+            </div>
+            <div>
+              <label for="regNik" class="font-semibold text-slate-700 block mb-1">NIK (16 Digit) *</label>
+              <input id="regNik" type="text" required maxlength="16" inputmode="numeric" placeholder="332811xxxxxxxxxx" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />
+            </div>
+            <div>
+              <label for="regPhone" class="font-semibold text-slate-700 block mb-1">No. HP / WhatsApp *</label>
+              <input id="regPhone" type="tel" required placeholder="081234567890" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />
+            </div>
+            <div class="sm:col-span-2">
+              <label for="regDusun" class="font-semibold text-slate-700 block mb-1">Dusun &amp; RT/RW *</label>
+              <input id="regDusun" type="text" required placeholder="Contoh: Dusun II RT 003/002" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />
+            </div>
+            <div>
+              <label for="regUsername" class="font-semibold text-slate-700 block mb-1">Username Login *</label>
+              <input id="regUsername" type="text" required autocomplete="username" placeholder="rina.kartika" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />
+            </div>
+            <div>
+              <label for="regPassword" class="font-semibold text-slate-700 block mb-1">Kata Sandi *</label>
+              <input id="regPassword" type="password" required minlength="6" autocomplete="new-password" placeholder="Min. 6 karakter" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Bagian 2: Hubungan dengan Objek Tanah -->
+        <div class="space-y-3 pt-2 border-t border-slate-100">
+          <h4 class="font-bold text-slate-400 uppercase text-[10px] tracking-wider">2. Hubungan Objek Tanah</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="regRelation" class="font-semibold text-slate-700 block mb-1">Hubungan *</label>
+              <select id="regRelation" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40">
+                <option value="Pihak yang tercatat">Pihak yang tercatat</option>
+                <option value="Ahli waris">Ahli waris</option>
+                <option value="Penerima kuasa">Penerima kuasa</option>
+                <option value="Pembeli / peralihan hak">Pembeli / peralihan hak</option>
+              </select>
+            </div>
+            <div>
+              <label for="regBidangRef" class="font-semibold text-slate-700 block mb-1">ID Bidang / NOP / Letter C *</label>
+              <input id="regBidangRef" type="text" required placeholder="Contoh: PSY-002" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-mono focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />
+            </div>
+          </div>
+          <div>
+            <label for="regEvidence" class="font-semibold text-slate-700 block mb-1">Dokumen Bukti (PDF / JPEG / JPG, maks. 5 MB) *</label>
+            <input id="regEvidence" type="file" required accept=".pdf,.jpeg,.jpg,application/pdf,image/jpeg" class="w-full text-xs border border-slate-200 rounded-xl p-2 bg-slate-50 file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:bg-emerald-600 file:text-white file:text-xs file:font-semibold hover:file:bg-emerald-700 cursor-pointer" />
+            <p class="text-[11px] text-slate-400 mt-1">Mis. SPPT PBB, Letter C, SK Waris, AJB, atau Surat Kuasa.</p>
+            <p id="regFileInfo" class="hidden mt-1 text-[11px] text-emerald-700 font-semibold"></p>
+          </div>
+        </div>
+
+        <p id="regError" class="hidden p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-medium"></p>
+        <p id="regSuccess" class="hidden p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-medium"></p>
+
+        <div class="pt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100">
+          <button type="button" onclick="closeRegisterModal(); openLoginModal('warga');" class="text-emerald-700 hover:underline font-semibold">
+            &larr; Kembali ke Login
+          </button>
+          <div class="flex gap-2">
+            <button type="button" id="cancelRegisterModal" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 font-medium">Batal</button>
+            <button type="submit" id="submitRegisterBtn" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-sm transition">Kirim Pendaftaran</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
